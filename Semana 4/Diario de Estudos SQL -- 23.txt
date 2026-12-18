@@ -1,0 +1,190 @@
+# Dia 23 — Investigação de dados com JOIN, NULL e COALESCE
+
+**Data:** 17/12/2026  
+**Modalidade:** Estudo adaptado para celular  
+**Matéria:** SQL Server (T-SQL)  
+**Tema:** `LEFT JOIN`, `NULL`, `IS NULL` e `COALESCE()`
+
+## 1. Cenário profissional
+
+A equipe financeira percebeu que o relatório mensal estava apresentando um faturamento inferior ao esperado.
+
+Como desenvolvedor júnior, a tarefa era investigar se existiam pedidos concluídos que não estavam sendo contabilizados corretamente.
+
+Consulta inicial:
+
+```sql
+SELECT
+    pd.id,
+    pd.status,
+    SUM(it.quantidade * it.preco_unitario - it.desconto) AS faturamento
+FROM Pedidos pd
+INNER JOIN ItensPedidos it
+    ON pd.id = it.pedido_id
+WHERE pd.status = 'Concluído'
+GROUP BY pd.id, pd.status;
+```
+
+### Análise da consulta
+
+- `WHERE pd.status = 'Concluído'`: filtra os pedidos concluídos antes da agregação.
+- `INNER JOIN`: retorna apenas pedidos que possuem correspondência em `ItensPedidos`.
+- `SUM()`: calcula o faturamento dos itens de cada pedido.
+
+**Problema identificado:** pedidos sem itens cadastrados são excluídos pelo `INNER JOIN`.
+
+## 2. LEFT JOIN e preservação de registros
+
+Para investigar pedidos sem itens, podemos substituir o `INNER JOIN` por `LEFT JOIN`.
+
+```sql
+FROM Pedidos pd
+LEFT JOIN ItensPedidos it
+    ON pd.id = it.pedido_id
+```
+
+O `LEFT JOIN` preserva todos os registros da tabela à esquerda, mesmo quando não existe correspondência na tabela da direita.
+
+Exemplo:
+
+| pedido_id | item_id | produto_id |
+|---:|---:|---:|
+| 101 | 1 | 5 |
+| 102 | NULL | NULL |
+| 103 | 8 | 3 |
+
+O pedido 102 não possui itens correspondentes.
+
+## 3. COALESCE()
+
+A função `COALESCE()` retorna o primeiro valor que não seja `NULL` entre os argumentos informados.
+
+Exemplo:
+
+```sql
+SELECT COALESCE(NULL, 0, 100);
+```
+
+Resultado: `0`.
+
+Aplicação:
+
+```sql
+COALESCE(ft.faturamento, 0)
+```
+
+Se o faturamento estiver `NULL`, será apresentado como zero.
+
+### Diferença entre SUM e COALESCE
+
+Considerando os valores:
+
+| pedido_id | faturamento |
+|---:|---:|
+| 101 | 500 |
+| 102 | NULL |
+| 103 | 300 |
+
+Tanto `SUM(faturamento)` quanto `SUM(COALESCE(faturamento, 0))` retornam 800.
+
+Isso acontece porque `SUM()` ignora valores `NULL`.
+
+**Atenção:** transformar `NULL` em zero só é correto quando a regra de negócio permite essa interpretação. Um valor ausente também pode indicar falha ou informação não calculada.
+
+## 4. Comparações com NULL
+
+Aprendemos que `NULL` não representa zero nem uma string vazia. Ele representa um valor ausente ou desconhecido.
+
+Por isso, não devemos utilizar comparações comuns de igualdade.
+
+Incorreto:
+
+```sql
+WHERE desconto = NULL;
+```
+
+Correto:
+
+```sql
+WHERE desconto IS NULL;
+```
+
+Para encontrar registros que possuem algum valor:
+
+```sql
+WHERE desconto IS NOT NULL;
+```
+
+### Exemplo de investigação
+
+Para encontrar pedidos concluídos que não possuem itens:
+
+```sql
+WHERE pd.status = 'Concluído'
+  AND it.id IS NULL;
+```
+
+As condições possuem objetivos diferentes:
+
+- `pd.status = 'Concluído'`: seleciona pedidos concluídos.
+- `it.id IS NULL`: identifica pedidos sem itens correspondentes.
+
+## 5. Exercícios e raciocínio desenvolvido
+
+**Exercício 1 — Qual JOIN utilizar?**
+
+Resposta: `LEFT JOIN`, para preservar os pedidos mesmo quando não possuem itens cadastrados.
+
+**Exercício 2 — Qual pedido não possui itens?**
+
+Resposta: pedido 102, pois suas colunas correspondentes em `ItensPedidos` estão como `NULL`.
+
+**Exercício 3 — Como identificar pedidos sem itens?**
+
+Resposta inicial: filtrar pedidos concluídos.
+
+Correção: precisamos combinar as condições:
+
+```sql
+WHERE pd.status = 'Concluído'
+  AND it.id IS NULL;
+```
+
+**Exercício 4 — Diferença entre `= NULL` e `IS NULL`**
+
+Resposta inicial: o usuário associou os dois operadores a tipos diferentes de NULL.
+
+Correção: não existem dois tipos de NULL nesse caso. A diferença está na forma de verificar a ausência de valor. `IS NULL` é o operador correto.
+
+**Exercício 5 — Comparação com NULL**
+
+Pergunta: a consulta abaixo encontra descontos NULL?
+
+```sql
+SELECT *
+FROM ItensPedidos
+WHERE desconto = NULL;
+```
+
+Resposta: não, pois NULL não funciona como um valor comum em uma comparação de igualdade.
+
+## 6. Pontos de atenção
+
+- Diferenciar `NULL` de zero.
+- Entender quando utilizar `COALESCE()`.
+- Não confundir `INNER JOIN` com `LEFT JOIN`.
+- Lembrar que `IS NULL` é diferente de `= NULL`.
+- Investigar a origem de valores ausentes antes de substituí-los por zero.
+- Utilizar a chave primária da tabela relacionada, como `it.id`, para identificar ausência de correspondência.
+
+## 7. Próxima etapa
+
+Construir uma consulta completa de investigação utilizando:
+
+- CTE para organizar o cálculo do faturamento;
+- `LEFT JOIN` para preservar pedidos;
+- `COALESCE()` para tratar valores ausentes quando apropriado;
+- `IS NULL` para identificar pedidos sem itens;
+- Filtros para encontrar pedidos concluídos com inconsistências.
+
+**Resumo do dia:** sessão teórica e investigativa adaptada para celular. Reforçamos conceitos importantes de tratamento de dados ausentes e relacionamentos entre tabelas, utilizando um cenário realista de investigação financeira.

@@ -1,0 +1,282 @@
+# Dia 22 — SQL na prática profissional
+
+**Data:** 16/12/2026  
+**Horário:** Não registrado  
+**Duração:** Não registrada  
+**Matéria:** SQL Server (T-SQL)  
+**Tema:** CTEs, JOINs, agregações condicionais e relatórios empresariais.
+
+---
+
+## 1. Objetivo da aula
+
+Simular uma demanda real recebida por um desenvolvedor júnior em uma empresa de comércio eletrônico.
+
+A equipe financeira identificou divergências nos relatórios de faturamento e solicitou um relatório confiável por cliente, contendo:
+
+- Nome do cliente;
+- Quantidade total de pedidos;
+- Quantidade de pedidos concluídos;
+- Faturamento dos pedidos concluídos;
+- Ticket médio dos pedidos concluídos.
+
+**Regra importante:** clientes sem pedidos também deveriam aparecer no relatório.
+
+Outro problema precisava ser investigado: a duplicação de valores causada pelos relacionamentos entre pedidos e itens.
+
+## 2. Investigação do problema
+
+Identificamos que um pedido pode possuir vários itens na tabela `ItensPedidos`.
+
+Exemplo:
+
+| pedido_id | Produto | Valor |
+|---|---|---:|
+| 1 | Teclado | 230,00 |
+| 1 | Mouse | 220,00 |
+| 1 | Headset | 190,00 |
+
+Ao relacionar diretamente `Pedidos` com `ItensPedidos`, o pedido aparece três vezes.
+
+Isso pode causar problemas em contagens e somas, principalmente quando tentamos calcular indicadores considerando o pedido como unidade.
+
+**Solução escolhida:** utilizar uma CTE para calcular o faturamento individual de cada pedido antes de relacioná-lo aos clientes.
+
+## 3. Construção da CTE
+
+Primeira versão desenvolvida:
+
+```sql
+WITH FaturamentoTotal AS (
+    SELECT
+        pd.id AS pedido_id,
+        SUM(it.quantidade * it.preco_unitario - it.desconto) AS faturamento
+    FROM Pedidos pd
+    INNER JOIN ItensPedidos it
+        ON it.pedido_id = pd.id
+    GROUP BY pd.id
+)
+```
+
+A CTE calcula o faturamento de cada pedido.
+
+**Fórmula utilizada:**
+
+`quantidade * preço_unitário - desconto`
+
+### Conceitos trabalhados
+
+- `SUM()`: soma os valores dos itens.
+- `GROUP BY pd.id`: agrupa os itens pertencentes ao mesmo pedido.
+- `AS pedido_id`: define o nome da coluna para utilizá-la posteriormente.
+- CTE: permite organizar uma etapa de cálculo antes da consulta principal.
+
+**Aprendizado importante:** precisamos retornar uma única linha por pedido para evitar multiplicações indevidas nos cálculos posteriores.
+
+## 4. Construção dos indicadores
+
+### Total de pedidos
+
+```sql
+COUNT(DISTINCT pd.id) AS total_pedidos
+```
+
+O `DISTINCT` evita contar o mesmo pedido mais de uma vez.
+
+### Total de pedidos concluídos
+
+```sql
+COUNT(DISTINCT CASE
+    WHEN pd.status = 'Concluído' THEN pd.id
+END) AS total_concluidos
+```
+
+O `CASE WHEN` verifica o status do pedido.
+
+Quando o pedido não está concluído, retorna `NULL`, que é ignorado pelo `COUNT`.
+
+**Atenção:** não utilizar `ELSE 0` nesse caso, pois o `COUNT` também contabilizaria os zeros.
+
+### Faturamento dos pedidos concluídos
+
+```sql
+SUM(
+    CASE
+        WHEN pd.status = 'Concluído'
+        THEN COALESCE(ft.faturamento, 0)
+        ELSE 0
+    END
+) AS faturamento_concluidos
+```
+
+O `CASE WHEN` garante que somente pedidos concluídos entrem no cálculo.
+
+O `COALESCE` substitui valores `NULL` por zero.
+
+### Ticket médio
+
+```sql
+SUM(
+    CASE
+        WHEN pd.status = 'Concluído'
+        THEN COALESCE(ft.faturamento, 0)
+        ELSE 0
+    END
+) /
+NULLIF(
+    COUNT(DISTINCT CASE
+        WHEN pd.status = 'Concluído' THEN pd.id
+    END), 0
+) AS TicketMedio
+```
+
+O ticket médio é calculado dividindo o faturamento dos pedidos concluídos pela quantidade de pedidos concluídos.
+
+O `NULLIF` evita divisão por zero.
+
+## 5. Consulta final desenvolvida
+
+```sql
+WITH FaturamentoTotal AS (
+    SELECT
+        pd.id AS pedido_id,
+        SUM(it.quantidade * it.preco_unitario - it.desconto) AS faturamento
+    FROM Pedidos pd
+    LEFT JOIN ItensPedidos it
+        ON it.pedido_id = pd.id
+    GROUP BY pd.id
+)
+
+SELECT
+    c.nome,
+
+    COUNT(DISTINCT pd.id) AS total_pedidos,
+
+    COUNT(DISTINCT CASE
+        WHEN pd.status = 'Concluído' THEN pd.id
+    END) AS total_concluidos,
+
+    SUM(
+        CASE
+            WHEN pd.status = 'Concluído'
+            THEN COALESCE(ft.faturamento, 0)
+            ELSE 0
+        END
+    ) AS faturamento_concluidos,
+
+    SUM(
+        CASE
+            WHEN pd.status = 'Concluído'
+            THEN COALESCE(ft.faturamento, 0)
+            ELSE 0
+        END
+    ) /
+    NULLIF(
+        COUNT(DISTINCT CASE
+            WHEN pd.status = 'Concluído' THEN pd.id
+        END), 0
+    ) AS TicketMedio
+
+FROM Clientes c
+
+LEFT JOIN Pedidos pd
+    ON c.id = pd.cliente_id
+
+LEFT JOIN FaturamentoTotal ft
+    ON pd.id = ft.pedido_id
+
+GROUP BY c.id, c.nome;
+```
+
+**Resultado:** consulta executada com sucesso no SQL Server.
+
+## 6. Correções e observações importantes
+
+Durante a construção, foram identificados alguns pontos:
+
+1. Utilizar `*` para multiplicação em SQL, em vez de `x`.
+2. Definir o alias `pedido_id` na CTE para utilizá-lo no relacionamento posterior.
+3. Utilizar `LEFT JOIN` na consulta principal para preservar clientes sem pedidos.
+4. Utilizar `CASE WHEN` para calcular indicadores considerando apenas pedidos concluídos.
+5. Utilizar `GROUP BY c.id, c.nome` para agrupar corretamente os resultados por cliente.
+6. Utilizar `COALESCE` para tratar valores nulos no faturamento.
+
+Também foi discutida a diferença entre `INNER JOIN` e `LEFT JOIN` e a importância de escolher a tabela principal de acordo com a necessidade do relatório.
+
+## 7. Análise de um caso específico
+
+Foi analisado o cliente Mariana, que possui um pedido pendente e nenhum pedido concluído.
+
+Resultado esperado:
+
+| Indicador | Resultado |
+|---|---:|
+| Total de pedidos | 1 |
+| Pedidos concluídos | 0 |
+| Faturamento concluído | 0 |
+| Ticket médio | NULL |
+
+**Por que o ticket médio retorna NULL?**
+
+Porque não existem pedidos concluídos para calcular a média.
+
+O `COUNT` retorna zero e o `NULLIF(0, 0)` transforma o denominador em `NULL`, evitando uma divisão por zero.
+
+É importante diferenciar:
+
+- `0`: valor numérico igual a zero.
+- `NULL`: ausência de um valor calculável.
+
+---
+
+## 8. Conteúdos praticados
+
+- CTE (`WITH`);
+- `INNER JOIN` e `LEFT JOIN`;
+- Relacionamentos 1:N;
+- `GROUP BY`;
+- `SUM()` e `COUNT()`;
+- `COUNT(DISTINCT)`;
+- `CASE WHEN`;
+- `COALESCE`;
+- `NULLIF`;
+- Cálculo de faturamento;
+- Cálculo de ticket médio;
+- Tratamento de valores `NULL`;
+- Investigação de duplicidade em relatórios.
+
+## 9. Avaliação do desempenho
+
+**Pontos positivos:**
+
+- Identificou corretamente a causa da duplicação de registros.
+- Conseguiu construir a CTE praticamente sozinho.
+- Entendeu a importância de agrupar por pedido.
+- Recordou a utilização de `COUNT(DISTINCT)`.
+- Conseguiu montar os indicadores com `CASE WHEN`.
+- Corrigiu a consulta e conseguiu executá-la com sucesso.
+
+**Pontos que precisam de reforço:**
+
+- Construção independente de consultas com CTEs.
+- Escolha dos JOINs conforme a regra de negócio.
+- Tratamento de valores `NULL`.
+- Interpretação dos resultados de agregações.
+- Explicação técnica de soluções para pessoas não técnicas.
+
+## 10. Próximos passos
+
+Continuar praticando demandas empresariais, reforçando:
+
+- CTEs com múltiplas etapas;
+- Relatórios com várias condições;
+- Identificação de duplicidades;
+- Consultas com `HAVING`;
+- Diagnóstico de inconsistências nos dados;
+- Explicação dos resultados para equipes e gestores.
+
+**Resumo do dia:**
+
+O Dia 22 marcou o início de uma abordagem mais profissional nos estudos de SQL. Em vez de resolver apenas exercícios isolados, foi construída uma solução para uma demanda simulada de uma empresa, passando pela investigação do problema, escolha da estratégia, desenvolvimento da consulta e validação dos resultados.
+
+A principal aprendizagem foi compreender como controlar a granularidade dos dados para evitar duplicações em relatórios financeiros.
