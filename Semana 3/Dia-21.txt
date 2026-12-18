@@ -1,0 +1,221 @@
+# Dia 21 — Retomada e consolidação de SQL
+
+**Data:** 08/12/2026  
+**Horário:** Aproximadamente 09:33–10:33  
+**Duração:** Aproximadamente 1 hora  
+**Matéria:** SQL Server (T-SQL)
+
+---
+
+## 1. Objetivos do dia
+
+Retomar os estudos após um intervalo, revisar conceitos de SQL e reforçar principalmente:
+
+- CTEs (`WITH ... AS`);
+- JOINs (`INNER JOIN` e `LEFT JOIN`);
+- `GROUP BY`;
+- Agregações (`SUM`, `COUNT` e `COUNT DISTINCT`);
+- Agregações condicionais com `CASE WHEN`;
+- Granularidade dos dados;
+- Cálculo de faturamento e ticket médio;
+- Tratamento de divisão por zero com `NULLIF`.
+
+## 2. Exercício 1 — Relatório de faturamento por cliente
+
+**Objetivo:** Criar um relatório contendo nome do cliente, quantidade de pedidos realizados, pedidos concluídos e faturamento total dos pedidos concluídos.
+
+**Regras:**
+- Considerar todos os pedidos na contagem de pedidos realizados.
+- Considerar somente pedidos concluídos no faturamento.
+- Exibir clientes sem pedidos.
+- Evitar duplicações causadas pelo relacionamento entre pedidos e itens.
+
+### Principais dificuldades
+
+Inicialmente, houve dificuldade na construção da CTE e na identificação dos relacionamentos entre as tabelas.
+
+Durante o exercício, foram corrigidos os seguintes pontos:
+
+- Relacionamento correto entre `Clientes.id` e `Pedidos.cliente_id`.
+- Utilização de `LEFT JOIN` para preservar clientes sem pedidos.
+- Correção dos aliases das tabelas.
+- Identificação da coluna `pedido_id` em `ItensPedidos`.
+- Utilização de `COUNT(DISTINCT)` para evitar contagem duplicada.
+
+### Construção da CTE
+
+Foi criada uma CTE para calcular o faturamento individual de cada pedido:
+
+```sql
+WITH FaturamentoTotal AS (
+    SELECT
+        pd.id AS pedido_id,
+        SUM(it.quantidade * it.preco_unitario - it.desconto) AS faturamento
+    FROM ItensPedidos it
+    INNER JOIN Pedidos pd ON pd.id = it.pedido_id
+    GROUP BY pd.id
+)
+```
+
+**Aprendizado:** a CTE agrupa os itens por pedido, retornando uma única linha para cada pedido com seu respectivo faturamento.
+
+### Conceitos consolidados
+
+- `COUNT(DISTINCT pd.id)` conta cada pedido uma única vez.
+- `LEFT JOIN` preserva registros da tabela principal mesmo sem correspondência.
+- `CASE WHEN` permite realizar agregações condicionais.
+- Uma CTE pode ser utilizada para pré-agregar informações antes de relacioná-las a outras tabelas.
+
+---
+
+## 3. Exercício 2 — Relatório por forma de pagamento
+
+**Objetivo:** Criar um relatório contendo forma de pagamento, quantidade de pedidos concluídos, faturamento total e ticket médio.
+
+**Regras:**
+- Considerar somente pedidos concluídos.
+- Calcular o faturamento utilizando quantidade, preço unitário e desconto.
+- Evitar duplicações de pedidos.
+- Utilizar pelo menos uma CTE.
+
+### Primeira tentativa
+
+Foi sugerida a criação de duas CTEs:
+
+1. `FaturamentoTotal`: calcular o faturamento por pedido.
+2. `TicketMédio`: calcular o ticket médio.
+
+Durante a resolução, identificamos que a segunda CTE não era necessária, pois o ticket médio poderia ser calculado diretamente no SELECT principal.
+
+Também foi identificado um erro conceitual na tentativa de dividir o faturamento total pela quantidade de cada item. O ticket médio deve ser calculado pelo faturamento total dividido pela quantidade de pedidos.
+
+### Consulta final
+
+```sql
+WITH FaturamentoTotal AS (
+    SELECT
+        pd.id AS pedido_id,
+        SUM(it.quantidade * it.preco_unitario - it.desconto) AS faturamento
+    FROM ItensPedidos it
+    INNER JOIN Pedidos pd ON pd.id = it.pedido_id
+    GROUP BY pd.id
+)
+
+SELECT
+    pd.forma_pagamento,
+
+    COUNT(DISTINCT CASE
+        WHEN pd.status = 'Concluído' THEN pd.id
+    END) AS quantidade_pedidos,
+
+    SUM(CASE
+        WHEN pd.status = 'Concluído' THEN ft.faturamento
+        ELSE 0
+    END) AS faturamento,
+
+    SUM(CASE
+        WHEN pd.status = 'Concluído' THEN ft.faturamento
+        ELSE 0
+    END) /
+    NULLIF(
+        COUNT(DISTINCT CASE
+            WHEN pd.status = 'Concluído' THEN pd.id
+        END), 0
+    ) AS TicketMedio
+
+FROM Pedidos pd
+LEFT JOIN FaturamentoTotal ft ON pd.id = ft.pedido_id
+GROUP BY pd.forma_pagamento;
+```
+
+### Principais aprendizados
+
+**1. Cálculo do ticket médio**
+
+```sql
+SUM(faturamento) / COUNT(pedidos)
+```
+
+O cálculo deve utilizar duas agregações independentes, sem aninhar uma função de agregação dentro da outra.
+
+**2. Utilização do NULLIF**
+
+```sql
+NULLIF(valor, 0)
+```
+
+Evita divisão por zero, retornando `NULL` quando o denominador é zero.
+
+**3. Diferença entre SUM e COUNT DISTINCT**
+
+- `SUM(ft.faturamento)`: não precisa de `DISTINCT`, pois a CTE já possui uma linha por pedido.
+- `COUNT(DISTINCT pd.id)`: evita contar o mesmo pedido mais de uma vez.
+
+**4. Granularidade dos dados**
+
+Foi reforçada a importância de identificar quantas linhas representam cada registro após os JOINs.
+Um pedido com três itens pode gerar três linhas quando relacionado diretamente à tabela `ItensPedidos`.
+Por isso, a pré-agregação utilizando CTE ajuda a evitar distorções nos cálculos.
+
+---
+
+## 4. Resultados obtidos
+
+### Relatório por cliente
+
+| Cliente | Pedidos | Concluídos | Faturamento |
+|---|---:|---:|---:|
+| João Silva | 2 | 2 | R$ 1.429,90 |
+| Maria Oliveira | 2 | 1 | R$ 3.480,00 |
+| Pedro Santos | 2 | 1 | R$ 779,90 |
+| Ana Costa | 1 | 1 | R$ 450,00 |
+| Lucas Ferreira | 2 | 2 | R$ 6.470,00 |
+| Mariana Lima | 1 | 0 | R$ 0,00 |
+
+### Relatório por forma de pagamento
+
+| Forma de pagamento | Pedidos concluídos | Faturamento | Ticket médio |
+|---|---:|---:|---:|
+| Boleto | 0 | R$ 0,00 | NULL |
+| Cartão | 3 | R$ 7.670,00 | R$ 2.556,67 |
+| Dinheiro | 1 | R$ 450,00 | R$ 450,00 |
+| PIX | 3 | R$ 4.489,80 | R$ 1.496,60 |
+
+Os resultados foram executados e conferidos no SQL Server online.
+
+---
+
+## 5. Diferença entre WHERE e CASE WHEN
+
+Foi discutido por que a forma de pagamento Boleto continuou aparecendo mesmo sem pedidos concluídos.
+
+**Conclusão:**
+- `WHERE` filtra linhas da consulta e pode remover registros do resultado.
+- `CASE WHEN` condiciona uma expressão, permitindo realizar cálculos somente com os registros que atendem à condição, sem necessariamente remover as demais linhas.
+
+No exercício, o Boleto permaneceu no resultado porque não utilizamos um `WHERE` que eliminasse os pedidos pendentes.
+O `CASE WHEN` fez com que somente pedidos concluídos participassem dos cálculos de faturamento e quantidade.
+
+---
+
+## 6. Dificuldades e pontos de atenção
+
+**Pontos que precisam de reforço:**
+- Construção independente de CTEs.
+- Identificação da granularidade antes de realizar agregações.
+- Organização de consultas com múltiplas etapas.
+- Diferença entre filtros de linhas e agregações condicionais.
+
+**Evoluções observadas:**
+- Maior facilidade para interpretar e construir CTEs.
+- Melhor compreensão de `COUNT(DISTINCT)`.
+- Identificação de duplicações causadas por JOINs.
+- Compreensão do cálculo de ticket médio.
+- Maior autonomia na construção do SELECT principal.
+
+---
+
+## Resumo do dia
+Após um intervalo nos estudos, foi realizada a retomada do SQL com dois exercícios práticos envolvendo relatórios de vendas.
+O primeiro exercício exigiu bastante orientação para construir uma CTE e organizar os relacionamentos entre as tabelas. No segundo, houve evolução na autonomia: a consulta foi construída praticamente de forma independente, incluindo o cálculo do ticket médio e o tratamento de divisão por zero.
+**Status: Dia 21 concluído!**
