@@ -1,0 +1,195 @@
+Tabelas que utilizamos nos estudos:
+-----------------------------------------------------------------------------
+1* Tabela utilizada
+
+
+
+CREATE TABLE Clientes (
+    id INT PRIMARY KEY,
+    nome VARCHAR(100) NOT NULL,
+    cidade VARCHAR(100),
+    idade INT
+);
+
+CREATE TABLE Pedidos (
+    id INT PRIMARY KEY,
+    cliente_id INT,
+    valor DECIMAL(10, 2),
+    status VARCHAR(50),
+    FOREIGN KEY (cliente_id) REFERENCES Clientes(id)
+);
+-- Inserindo Clientes
+INSERT INTO Clientes (id, nome, cidade, idade) VALUES 
+(1, 'João', 'Campinas', 25),
+(2, 'Maria', 'Valinhos', 32),
+(3, 'Pedro', 'Campinas', 17),
+(4, 'Ana', 'Hortolândia', NULL),
+(5, 'Carlos', 'Campinas', 41);
+
+--Inserindo Pedidos
+INSERT INTO Pedidos (id, cliente_id, valor, status) VALUES 
+(1, 1, 150.00, 'Entregue'),
+(2, 1, 80.00, 'Pendente'),
+(3, 2, 300.00, 'Entregue'),
+(4, 3, 50.00, 'Cancelado'),
+(5, 5, 500.00, 'Pendente');
+
+
+
+
+--------------------------------------------------------------------------
+2 Tabela utilizada:
+
+
+
+CREATE TABLE Clientes (
+    id INT PRIMARY KEY,
+    nome VARCHAR(100) NOT NULL
+);
+
+CREATE TABLE Pedidos (
+    id INT PRIMARY KEY,
+    cliente_id INT,
+    valor DECIMAL(10, 2),
+    FOREIGN KEY (cliente_id) REFERENCES Clientes(id)
+);
+-- Inserindo Clientes
+INSERT INTO Clientes (id, nome) VALUES 
+(1, 'João'),
+(2, 'Maria'),
+(3, 'Pedro'),
+(4, 'Ana');
+
+--Inserindo Pedidos
+INSERT INTO Pedidos (id, cliente_id, valor) VALUES 
+(10, 1, 150.00),
+(11, 1, 300.00),
+(12, 2, 500.00),
+(13, 2, 200.00),
+(14, 3, 100.00);
+
+
+
+
+
+
+
+----------------------------------------------------------
+3 Tabela utilizada:
+
+
+CREATE TABLE Clientes (
+    id INT PRIMARY KEY IDENTITY(1,1),
+    nome VARCHAR(100) NOT NULL, 
+  	cidade VARCHAR(100),
+  	estado VARCHAR(10), 
+    data_cadastro DATE NOT NULL, 
+  	status VARCHAR(20) NOT NULL
+);
+
+CREATE TABLE Pedidos (
+    id INT PRIMARY KEY IDENTITY(1,1),
+    cliente_id INT NOT NULL,
+  	data_pedido DATE NOT NULL, 
+  	status VARCHAR(30), 
+  	forma_pagamento VARCHAR(50) NOT NULL,
+  
+    FOREIGN KEY (cliente_id) REFERENCES Clientes(id)
+);
+
+CREATE TABLE Produtos (
+	id INT PRIMARY KEY IDENTITY(1,1), 
+  	nome VARCHAR(100) NOT NULL, 
+  	categoria VARCHAR(100), 
+  	preco DECIMAL(10, 2) NOT NULL,
+  	estoque INT NOT NULL
+);
+
+CREATE TABLE ItensPedidos (
+	id INT PRIMARY KEY IDENTITY (1,1), 
+  	pedido_id INT NOT NULL, 
+  	produto_id INT NOT NULL,
+  	quantidade INT NOT NULL,
+  	preco_unitario DECIMAL(10,2) NOT NULL, 
+  	desconto DECIMAL(5,2) DEFAULT 0,
+  
+  	FOREIGN KEY (pedido_id) REFERENCES Pedidos(id), 
+  	FOREIGN KEY (produto_id) REFERENCES Produtos(id)
+);
+
+
+-- Inserindo Clientes
+INSERT INTO Clientes (nome, cidade, estado, data_cadastro, status)
+VALUES
+('João Silva', 'Campinas', 'SP', '2025-01-15', 'Ativo'),
+('Maria Oliveira', 'Jundiaí', 'SP', '2025-02-20', 'Ativo'),
+('Pedro Santos', 'Valinhos', 'SP', '2025-04-10', 'Ativo'),
+('Ana Costa', 'Campinas', 'SP', '2025-06-05', 'Inativo'),
+('Lucas Ferreira', 'São Paulo', 'SP', '2025-08-12', 'Ativo'),
+('Mariana Lima', 'Jundiaí', 'SP', '2026-01-08', 'Ativo');
+
+--Inserindo Produtos 
+INSERT INTO Produtos(nome, categoria, preco, estoque) 
+VALUES
+('Teclado Mecânico', 'Periféricos', 250.00, 35),
+('Mouse Gamer', 'Periféricos', 120.00, 50),
+('Monitor 24 Polegadas', 'Monitores', 899.90, 12),
+('Headset Gamer', 'Áudio', 199.90, 25),
+('Notebook Dell', 'Computadores', 3500.00, 8),
+('Webcam Full HD', 'Periféricos', 180.00, 20),
+('SSD 1TB', 'Armazenamento', 450.00, 15),
+('Cadeira Gamer', 'Móveis', 1100.00, 6);
+
+--Inserindo Pedidos
+INSERT INTO Pedidos (cliente_id, data_pedido, status, forma_pagamento)
+VALUES
+(1, '2026-01-10', 'Concluído', 'Cartão'),
+(1, '2026-02-15', 'Concluído', 'PIX'),
+(2, '2026-02-20', 'Concluído', 'Cartão'),
+(2, '2026-03-05', 'Pendente', 'Boleto'),
+(3, '2026-03-12', 'Concluído', 'PIX'),
+(3, '2026-04-02', 'Cancelado', 'Cartão'),
+(4, '2026-04-15', 'Concluído', 'Dinheiro'),
+(5, '2026-05-10', 'Concluído', 'Cartão'),
+(5, '2026-05-25', 'Concluído', 'PIX'),
+(6, '2026-06-01', 'Pendente', 'Boleto');
+
+--Inserindo ItensPedidos 
+
+INSERT INTO ItensPedidos
+(pedido_id, produto_id, quantidade, preco_unitario, desconto)
+VALUES
+-- Pedido 1: João
+(1, 1, 1, 230.00, 0),
+(1, 2, 2, 110.00, 10.00),
+-- Pedido 2: João
+(2, 3, 1, 850.00, 50.00),
+(2, 4, 1, 189.90, 0),
+-- Pedido 3: Maria
+(3, 5, 1, 3400.00, 100.00),
+(3, 6, 1, 180.00, 0),
+-- Pedido 4: Maria
+(4, 7, 2, 430.00, 0),
+-- Pedido 5: Pedro
+(5, 1, 2, 240.00, 20.00),
+(5, 2, 1, 120.00, 0),
+(5, 4, 1, 199.90, 0),
+-- Pedido 6: Pedro (cancelado)
+(6, 8, 1, 1050.00, 0),
+-- Pedido 7: Ana
+(7, 6, 2, 170.00, 0),
+(7, 2, 1, 115.00, 5.00),
+-- Pedido 8: Lucas
+(8, 5, 1, 3500.00, 200.00),
+(8, 7, 1, 450.00, 0),
+-- Pedido 9: Lucas
+(9, 8, 1, 1100.00, 100.00),
+(9, 3, 2, 880.00, 40.00),
+-- Pedido 10: Mariana
+(10, 1, 1, 250.00, 0),
+(10, 4, 2, 190.00, 10.00);
+
+SELECT * FROM Clientes;
+SELECT * FROM Produtos;
+SELECT * FROM Pedidos; 
+SELECT * FROM ItensPedidos;
