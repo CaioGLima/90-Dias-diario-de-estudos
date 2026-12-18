@@ -278,5 +278,4 @@ Continuar praticando demandas empresariais, reforçando:
 **Resumo do dia:**
 
 O Dia 22 marcou o início de uma abordagem mais profissional nos estudos de SQL. Em vez de resolver apenas exercícios isolados, foi construída uma solução para uma demanda simulada de uma empresa, passando pela investigação do problema, escolha da estratégia, desenvolvimento da consulta e validação dos resultados.
-
 A principal aprendizagem foi compreender como controlar a granularidade dos dados para evitar duplicações em relatórios financeiros.
