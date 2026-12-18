@@ -1,0 +1,172 @@
+Dia 19 — Revisão prática de CTEs e agregações
+
+Data: 17/11/2026
+Horário: Manhã
+Duração: Não registrada
+Ambiente: Estudo adaptado para celular
+Banco de dados: SQL Server
+Material: Exercícios práticos elaborados durante a sessão
+
+1. Objetivo do estudo
+
+Revisar o funcionamento das CTEs (Common Table Expressions) e aprofundar a compreensão sobre como elas podem ser utilizadas em conjunto com JOINs, filtros e funções de agregação.
+Como o estudo foi realizado pelo celular, a sessão foi adaptada para exercícios de interpretação, análise de consultas e raciocínio lógico, sem exigir a escrita de consultas extensas.
+
+2. Conteúdos trabalhados
+
+Revisão de CTEs simples.
+Encadeamento de múltiplas CTEs.
+Reutilização de resultados de consultas.
+CTEs combinadas com JOINs.
+Diferenças entre INNER JOIN e LEFT JOIN.
+Diferenças entre WHERE e HAVING.
+Ordem lógica de execução de uma consulta SQL.
+COUNT(*) e SUM() após filtragem.
+Agregações por cliente e por pedido.
+Interpretação de resultados agrupados.
+
+3. Exercícios e resultados
+
+Exercício 1 — Interpretando uma CTE
+Análise de uma CTE responsável por contar os pedidos de cada cliente.
+
+Questões:
+1-Qual cliente possui mais pedidos?
+2-Quantos clientes aparecem no resultado?
+3-Por que o cliente 4 não aparece?
+4-Qual cláusula seria utilizada para filtrar clientes com mais de dois pedidos?
+
+Respostas:
+1-Cliente 3, com 5 pedidos. — Correto.
+2-Aparecem 4 clientes. — Correto.
+3-Inicialmente, foi levantada a possibilidade de o cliente possuir apenas pedidos cancelados ou pendentes. Após a correção, foi identificado que ele não possui pedidos registrados 	na tabela utilizada pela consulta.
+4-HAVING, pois queremos filtrar os grupos depois do agrupamento. — Correto.
+
+Observação: Foi reforçada a diferença entre WHERE e HAVING: WHERE filtra registros antes do agrupamento, enquanto HAVING filtra os grupos resultantes.
+
+Exercício 2 — CTE e reutilização
+Análise de uma CTE que selecionava apenas pedidos com status 'Concluído', seguida de uma consulta que agrupava os resultados por forma de pagamento.
+
+Respostas:
+
+A CTE seleciona somente os registros de pedidos concluídos. — Correto.
+A consulta principal agrupa os pedidos pela forma de pagamento e conta quantos existem em cada modalidade. — Correto.
+Não é necessário repetir o filtro porque a CTE já disponibiliza os dados filtrados para a consulta principal. — Correto.
+Observação: Compreensão da separação de responsabilidades entre a CTE e a consulta principal.
+
+Exercício 3 — CTEs encadeadas
+Análise de duas CTEs:
+
+VendasPorPedido: calcula o faturamento individual de cada pedido.
+VendasPorCliente: utiliza o resultado anterior para calcular o faturamento por cliente.
+
+Resposta:
+A segunda CTE consegue utilizar a primeira porque realiza um JOIN com o resultado dela, sem precisar repetir sua consulta.
+Observação: Foi reforçado que CTEs encadeadas podem compartilhar resultados dentro da mesma declaração WITH. A primeira CTE funciona como fonte de dados para a segunda.
+
+Exercício 4 — CTE combinada com JOIN e WHERE
+Análise de uma consulta que relacionava clientes com a quantidade de pedidos calculada em uma CTE.
+
+Respostas:
+A CTE calcula a quantidade total de pedidos por cliente. — Correto.
+INNER JOIN é utilizado porque queremos apenas clientes que possuem correspondência na CTE. — Correto.
+Ao utilizar LEFT JOIN, todos os clientes apareceriam, inclusive aqueles sem pedidos, que teriam NULL no resultado da CTE. — Correto.
+O WHERE consegue acessar a coluna calculada porque, ao utilizar a CTE no FROM, suas colunas passam a fazer parte do conjunto de dados disponível para a consulta principal. — Parcialmente correto na tentativa inicial; conceito complementado durante a correção.
+Observação: Foi corrigida a interpretação de que uma CTE seria uma função. Uma CTE é uma expressão de tabela nomeada, disponível para a instrução SQL seguinte.
+
+Exercício 5 — CTE, WHERE, GROUP BY e HAVING
+Análise de uma consulta que calculava o faturamento por pedido e posteriormente agrupava os resultados por cliente, considerando somente pedidos concluídos e clientes com faturamento superior a R$ 1.000.
+
+Respostas:
+A CTE evita repetir o cálculo do faturamento e separa a responsabilidade de calcular os valores por pedido da análise por cliente. — Correto.
+WHERE filtra os pedidos concluídos antes do agrupamento, enquanto HAVING filtra os grupos de clientes conforme o faturamento total. — Correto.
+Inicialmente, foi considerado que bastaria um pedido individual ultrapassar R$ 1.000. Após a correção, foi identificado que o HAVING utiliza SUM(fp.faturamento), ou seja, compara o faturamento acumulado de todos os pedidos concluídos do cliente.
+
+Exemplo utilizado:
+
+Pedido
+Faturamento
+
+1
+R$ 800
+
+2
+R$ 900
+
+3
+R$ 300
+
+Total
+R$ 2.000
+
+Mesmo que nenhum pedido individual ultrapasse R$ 1.000, o cliente aparece porque seu faturamento total ultrapassa o limite estabelecido.
+
+Exercício 6 — Ordem lógica de execução
+Análise de um cliente com quatro pedidos:
+
+Pedido
+Faturamento
+Status
+
+1
+R$ 1.500
+Concluído
+
+2
+R$ 200
+Cancelado
+
+3
+R$ 400
+Concluído
+
+4
+R$ 800
+Pendente
+
+A consulta utilizava:
+
+WHERE para selecionar pedidos concluídos.
+GROUP BY para agrupar por cliente.
+COUNT(*) para contar os pedidos.
+SUM() para calcular o faturamento.
+HAVING para filtrar clientes com faturamento superior a R$ 1.000.
+
+Respostas:
+Faturamento considerado: R$ 1.900. — Correto.
+Quantidade de pedidos considerados: 2. — Resultado correto; a explicação inicial foi ajustada.
+O cliente aparece porque possui pedidos concluídos e o faturamento acumulado ultrapassa R$ 1.000. — Correto.
+Observação importante: Foi corrigida a interpretação da ordem de execução. O COUNT(*) não conta inicialmente os quatro pedidos para depois aplicar o WHERE. A filtragem acontece antes da agregação.
+
+Ordem lógica simplificada:
+
+SELECT
+FROM e JOIN
+WHERE
+GROUP BY
+HAVING
+ORDER BY
+
+4. Dificuldades e pontos de atenção
+
+Durante a sessão, foram identificados alguns pontos que merecem atenção:
+Diferenciar uma CTE de uma função.
+Entender como as colunas de uma CTE ficam disponíveis na consulta principal.
+Diferenciar faturamento individual por pedido de faturamento total por cliente.
+Compreender que o HAVING pode avaliar resultados de agregações, como SUM().
+Entender que o WHERE filtra os registros antes de COUNT() e SUM().
+Interpretar corretamente a ordem lógica de execução do SQL, sem confundi-la com a ordem escrita das cláusulas.
+
+5. Evolução do aprendizado
+
+O estudo demonstrou uma evolução na interpretação de consultas SQL.
+Foi possível identificar corretamente o funcionamento de CTEs simples e encadeadas, compreender sua utilização com JOINs e interpretar filtros aplicados antes e depois do agrupamento.
+O principal avanço foi compreender que o resultado de uma agregação depende dos registros que sobreviveram aos filtros anteriores.
+Também foi reforçada a importância de observar o nível de agrupamento da consulta para entender exatamente o que COUNT() e SUM() estão calculando.
+
+6. Resumo da sessão
+
+Dia 19 concluído!
+Sessão adaptada para celular, com seis exercícios de interpretação e raciocínio SQL.
+O foco principal foi compreender como CTEs, JOINs, filtros e agregações trabalham juntos em consultas mais elaboradas.
+Resultado: Bom desempenho geral, com necessidade de reforçar a ordem lógica de execução e a interpretação de agregações aplicadas a grupos.
