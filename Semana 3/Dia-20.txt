@@ -1,0 +1,155 @@
+# Dia 20 — Revisão prática geral de SQL
+
+**Data:** 24/11/2026  
+**Horário:** Manhã e início da tarde  
+**Duração:** Não registrada  
+**Ambiente:** Computador  
+**Banco de dados:** SQL Server  
+**Material:** Exercícios práticos elaborados durante a sessão
+
+---
+
+## 1. Objetivo do estudo
+Consolidar os conhecimentos adquiridos nos dias anteriores, revisando consultas com múltiplos JOINs, agregações, CTEs e filtros.
+O foco principal foi compreender como os relacionamentos entre tabelas podem afetar os resultados das agregações e como organizar consultas para evitar duplicidade e inconsistências nos dados.
+
+## 2. Conteúdos trabalhados
+
+- JOINs entre múltiplas tabelas.
+- INNER JOIN e LEFT JOIN.
+- COUNT() e COUNT(DISTINCT).
+- SUM() e agregações.
+- GROUP BY e HAVING.
+- CTEs e subqueries.
+- CTEs com múltiplas etapas.
+- COALESCE().
+- Multiplicação de linhas causada por JOINs.
+- Granularidade dos dados.
+- Diagnóstico e investigação de consultas SQL.
+
+---
+
+## 3. Exercícios e resultados
+### Exercício 1 — Diagnóstico de consulta
+Análise de uma consulta que calculava o faturamento de cada cliente, considerando apenas pedidos concluídos e faturamento superior a R$ 1.000.
+
+**Questões e respostas:**
+1. A consulta procura descobrir o faturamento total de cada cliente, considerando seus pedidos. — Correto.
+2. São necessários dois JOINs porque os dados dos clientes estão em Clientes, os pedidos em Pedidos e os valores dos produtos em ItensPedidos. — Correto.
+3. Inicialmente, foi identificado que COUNT(pd.id) contava os identificadores dos pedidos. Após a análise, foi observado que, devido à multiplicação de linhas, ele poderia contar o mesmo pedido várias vezes. — Parcialmente correto.
+4. HAVING mantém apenas os grupos cujo faturamento ultrapassa o valor estipulado. — Correto.
+5. Foi identificado o problema de multiplicação de linhas causado pelos JOINs e a possibilidade de utilizar COUNT(DISTINCT pd.id) para contar pedidos sem duplicidade. — Correto após revisão.
+
+**Observação:** Foi reforçada a diferença entre contar ocorrências de identificadores e contar identificadores distintos.
+
+### Exercício 2 — Corrigindo a agregação
+
+A consulta anterior foi modificada para contar pedidos sem duplicidade.
+
+**Consulta corrigida:**
+
+```sql
+SELECT
+    c.nome,
+    COUNT(DISTINCT pd.id) AS total_pedidos,
+    SUM(it.quantidade * it.preco_unitario - it.desconto) AS faturamento
+FROM Clientes c
+INNER JOIN Pedidos pd
+    ON c.id = pd.cliente_id
+INNER JOIN ItensPedidos it
+    ON pd.id = it.pedido_id
+WHERE pd.status = 'Concluído'
+GROUP BY c.id, c.nome
+HAVING SUM(it.quantidade * it.preco_unitario - it.desconto) > 1000
+ORDER BY faturamento DESC;
+```
+
+**Respostas:**
+
+1. Foi adicionado DISTINCT ao COUNT para evitar contar o mesmo pedido várias vezes. — Correto.
+2. O SUM não precisa de DISTINCT porque cada linha representa um item diferente e todos devem ser considerados no faturamento. — Correto, com complementação.
+
+**Observação:** O SUM() soma os valores encontrados nas linhas resultantes da consulta. Caso um JOIN adicional multiplique essas linhas, o faturamento também poderá ser multiplicado.
+
+### Exercício 3 — Multiplicação de JOINs e avaliações
+
+Foi apresentado um cenário hipotético com uma nova tabela chamada AvaliacoesItens, na qual um item poderia receber múltiplas avaliações.
+
+**Questões e respostas:**
+
+1. Um JOIN com avaliações poderia multiplicar as linhas de ItensPedidos, fazendo o SUM() somar o faturamento repetidamente. — Correto.
+2. SUM(DISTINCT valor) não seria uma solução segura, pois eliminaria valores repetidos mesmo quando pertencentes a itens diferentes. — Correto.
+3. Uma estratégia adequada seria utilizar CTEs ou subqueries para calcular separadamente o faturamento e a quantidade de avaliações. — Correto.
+
+**Observação:** Foi introduzido o conceito de separar agregações por granularidade, evitando combinar dados ainda não agrupados de maneira que provoque duplicidade.
+
+### Exercício 4 — CTEs e agregações independentes
+
+Foram analisadas duas CTEs:
+
+- FaturamentoPorPedido: calcula o faturamento total de cada pedido.
+- AvaliacoesPorPedido: calcula a quantidade de avaliações associadas aos itens de cada pedido.
+
+**Questões e respostas:**
+
+1. Inicialmente, foi sugerido relacionar f.pedido_id com a.item_id. Após a correção, foi identificado que a relação correta é feita por pedido_id nas duas CTEs.
+2. O JOIN não multiplica o faturamento porque as duas CTEs já entregam uma linha por pedido. — Correto.
+3. Para apresentar pedidos sem avaliações, foi sugerido inicialmente criar uma CTE adicional e filtrar NULL. Após a correção, foi compreendido que LEFT JOIN resolve o problema diretamente, podendo utilizar COALESCE() para substituir NULL por zero. — Parcialmente correto.
+
+**Consulta de referência:**
+
+```sql
+SELECT
+    f.pedido_id,
+    f.faturamento,
+    COALESCE(a.total_avaliacoes, 0) AS total_avaliacoes
+FROM FaturamentoPorPedido f
+LEFT JOIN AvaliacoesPorPedido a
+    ON f.pedido_id = a.pedido_id;
+```
+
+**Observação:** Foi reforçada a importância de agrupar os dados antes de combiná-los, garantindo que cada CTE tenha a granularidade esperada.
+
+### Exercício 5 — Investigação de resultados incorretos
+Foi apresentado um cenário em que o faturamento real era R$ 500, mas uma consulta retornava R$ 1.500 devido à multiplicação de linhas.
+
+**Resposta:**
+O processo de investigação proposto foi:
+
+1. Analisar o SELECT para identificar o que está sendo retornado e quais agregações estão sendo utilizadas.
+2. Verificar os JOINs e identificar possíveis multiplicações de registros.
+3. Conferir se o SUM() está somando valores repetidos.
+
+**Avaliação:** Correto.
+**Complementação:** Foi acrescentada a estratégia de isolar progressivamente os JOINs, começando pelas tabelas responsáveis pelo faturamento e adicionando os relacionamentos um a um. Dessa forma, é possível identificar exatamente em qual etapa ocorre a distorção.
+
+---
+
+## 4. Dificuldades e pontos de atenção
+
+Durante a sessão, foram identificados os seguintes pontos para reforço:
+
+- Construção de consultas com múltiplas CTEs.
+- Identificação da granularidade de cada consulta.
+- Escolha correta das colunas utilizadas nos JOINs.
+- Entendimento de como os JOINs podem multiplicar registros.
+- Diferença entre COUNT() e COUNT(DISTINCT).
+- Cuidados ao utilizar SUM() em consultas com múltiplos relacionamentos.
+- Organização de consultas complexas em etapas menores.
+
+**Ponto principal de atenção:** CTEs ainda representam um conteúdo pouco consolidado. É necessário continuar praticando sua construção e utilização em problemas reais, em vez de apenas interpretar consultas prontas.
+
+## 5. Evolução do aprendizado
+O estudo demonstrou evolução na capacidade de diagnosticar problemas em consultas SQL.
+Foi possível identificar situações em que um JOIN pode alterar a quantidade de linhas e comprometer o resultado de funções de agregação.
+Também foi trabalhada a importância de separar cálculos independentes em CTEs, permitindo combinar resultados já agrupados e evitar duplicidades.
+Um avanço importante foi perceber que a análise de uma consulta deve começar pela identificação do que cada linha representa, antes de escolher as funções de agregação.
+
+
+## 7. Resumo da sessão
+
+**Dia 20 concluído!**
+Sessão dedicada à revisão prática de SQL, com cinco exercícios envolvendo JOINs, agregações, CTEs e diagnóstico de consultas.
+O principal aprendizado foi compreender como a multiplicação de linhas pode distorcer resultados e como organizar consultas em etapas independentes para preservar a integridade dos dados.
+**Resultado:** Bom desempenho na interpretação e diagnóstico de consultas, com necessidade de reforçar a construção independente de CTEs.
+**Status:** Concluído.
