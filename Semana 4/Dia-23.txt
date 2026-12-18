@@ -132,17 +132,13 @@ As condições possuem objetivos diferentes:
 ## 5. Exercícios e raciocínio desenvolvido
 
 **Exercício 1 — Qual JOIN utilizar?**
-
 Resposta: `LEFT JOIN`, para preservar os pedidos mesmo quando não possuem itens cadastrados.
 
 **Exercício 2 — Qual pedido não possui itens?**
-
 Resposta: pedido 102, pois suas colunas correspondentes em `ItensPedidos` estão como `NULL`.
 
 **Exercício 3 — Como identificar pedidos sem itens?**
-
 Resposta inicial: filtrar pedidos concluídos.
-
 Correção: precisamos combinar as condições:
 
 ```sql
@@ -151,13 +147,10 @@ WHERE pd.status = 'Concluído'
 ```
 
 **Exercício 4 — Diferença entre `= NULL` e `IS NULL`**
-
 Resposta inicial: o usuário associou os dois operadores a tipos diferentes de NULL.
-
 Correção: não existem dois tipos de NULL nesse caso. A diferença está na forma de verificar a ausência de valor. `IS NULL` é o operador correto.
 
 **Exercício 5 — Comparação com NULL**
-
 Pergunta: a consulta abaixo encontra descontos NULL?
 
 ```sql
@@ -165,7 +158,6 @@ SELECT *
 FROM ItensPedidos
 WHERE desconto = NULL;
 ```
-
 Resposta: não, pois NULL não funciona como um valor comum em uma comparação de igualdade.
 
 ## 6. Pontos de atenção
@@ -176,15 +168,5 @@ Resposta: não, pois NULL não funciona como um valor comum em uma comparação 
 - Lembrar que `IS NULL` é diferente de `= NULL`.
 - Investigar a origem de valores ausentes antes de substituí-los por zero.
 - Utilizar a chave primária da tabela relacionada, como `it.id`, para identificar ausência de correspondência.
-
-## 7. Próxima etapa
-
-Construir uma consulta completa de investigação utilizando:
-
-- CTE para organizar o cálculo do faturamento;
-- `LEFT JOIN` para preservar pedidos;
-- `COALESCE()` para tratar valores ausentes quando apropriado;
-- `IS NULL` para identificar pedidos sem itens;
-- Filtros para encontrar pedidos concluídos com inconsistências.
 
 **Resumo do dia:** sessão teórica e investigativa adaptada para celular. Reforçamos conceitos importantes de tratamento de dados ausentes e relacionamentos entre tabelas, utilizando um cenário realista de investigação financeira.
