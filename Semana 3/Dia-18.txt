@@ -1,0 +1,319 @@
+# Diário de Estudos — Dia 18
+
+**Data:** 16/11/2026  
+**Horário:** Aproximadamente 11:50 às 13:18  
+**Duração:** Aproximadamente 1h28min  
+**Matéria:** SQL Server  
+**Material:** Banco de dados de vendas desenvolvido durante os estudos e exercícios práticos.
+
+---
+
+## 1. Conteúdos estudados
+
+- Agregações condicionais com `CASE WHEN`.
+- `COUNT(DISTINCT ...)` e contagem condicional.
+- `SUM(CASE WHEN...)`.
+- Diferenças entre `INNER JOIN` e `LEFT JOIN`.
+- Utilização de `COALESCE()` para tratar valores `NULL`.
+- Utilização de `CAST()` e `NULLIF()`.
+- Cálculo de faturamento e ticket médio.
+- Diagnóstico de consultas e investigação de duplicidade causada por JOINs.
+- CTEs (`Common Table Expressions`) utilizando `WITH`.
+- Agregações em diferentes níveis: por pedido e por cliente.
+- Utilização de chaves primárias em agrupamentos.
+
+---
+
+## 2. Exercício 1 — Relatório de desempenho dos clientes
+
+**Objetivo:** Criar um relatório contendo a quantidade de pedidos por cliente, separados por status, e o faturamento dos pedidos concluídos.
+
+### Consulta desenvolvida
+
+```sql
+SELECT c.nome,
+COUNT(DISTINCT pd.id) AS total_pedidos,
+COUNT(DISTINCT CASE WHEN pd.status = 'Concluído' THEN pd.id END) AS pedidos_concluidos,
+COUNT(DISTINCT CASE WHEN pd.status = 'Pendente' THEN pd.id END) AS pedidos_pendentes,
+COUNT(DISTINCT CASE WHEN pd.status = 'Cancelado' THEN pd.id END) AS pedidos_cancelados,
+COALESCE(
+    SUM(
+        CASE
+            WHEN pd.status = 'Concluído'
+            THEN it.quantidade * it.preco_unitario - it.desconto
+            ELSE 0
+        END
+    ), 0
+) AS faturamento_total
+FROM Clientes c
+LEFT JOIN Pedidos pd ON c.id = pd.cliente_id
+LEFT JOIN ItensPedidos it ON pd.id = it.pedido_id
+GROUP BY c.id, c.nome
+ORDER BY faturamento_total DESC;
+```
+
+### Aprendizados
+
+- `COUNT(DISTINCT pd.id)` evita contar o mesmo pedido várias vezes quando ele possui vários itens.
+- `COUNT(DISTINCT CASE WHEN...)` permite contar pedidos de acordo com seu status.
+- `LEFT JOIN` mantém clientes mesmo quando não possuem pedidos.
+- `COALESCE()` substitui um possível resultado `NULL` por zero.
+- `SUM(CASE WHEN...)` permite calcular o faturamento considerando somente pedidos concluídos.
+
+## 3. Exercício 2 — Relatório financeiro por forma de pagamento
+
+**Objetivo:** Criar um relatório agrupado por forma de pagamento, contendo pedidos por status, faturamento e ticket médio.
+
+### Consulta desenvolvida
+
+```sql
+SELECT pd.forma_pagamento,
+COUNT(DISTINCT CASE WHEN pd.status = 'Concluído' THEN pd.id END) AS pedidos_concluidos,
+COUNT(DISTINCT CASE WHEN pd.status = 'Pendente' THEN pd.id END) AS pedidos_pendentes,
+COUNT(DISTINCT CASE WHEN pd.status = 'Cancelado' THEN pd.id END) AS pedidos_cancelados,
+COALESCE(
+    SUM(
+        CASE
+            WHEN pd.status = 'Concluído'
+            THEN it.quantidade * it.preco_unitario - it.desconto
+            ELSE 0
+        END
+    ), 0
+) AS faturamento_total,
+CAST(
+    SUM(
+        CASE
+            WHEN pd.status = 'Concluído'
+            THEN it.quantidade * it.preco_unitario - it.desconto
+            ELSE 0
+        END
+    ) AS DECIMAL(15,2)
+) / NULLIF(
+    COUNT(DISTINCT CASE
+        WHEN pd.status = 'Concluído' THEN pd.id
+    END), 0
+) AS ticket_medio
+FROM Pedidos pd
+LEFT JOIN ItensPedidos it ON pd.id = it.pedido_id
+GROUP BY pd.forma_pagamento;
+```
+
+### Aprendizados
+
+- O `GROUP BY` define a forma de pagamento como nível de agrupamento.
+- Não é necessário utilizar `HAVING` quando não existe uma condição de filtragem sobre os grupos.
+- `CAST()` permite trabalhar com precisão decimal no cálculo do ticket médio.
+- `NULLIF()` evita divisão por zero.
+- O ticket médio representa o faturamento total dividido pela quantidade de pedidos concluídos, e não a média dos valores individuais dos produtos.
+
+### Exercício de interpretação
+
+Foi apresentado um relatório no qual a forma de pagamento Boleto possuía dois pedidos pendentes e faturamento de R$ 0.
+
+**Explicação:** pedidos pendentes ainda não representam faturamento realizado. Portanto, não devem entrar no cálculo financeiro de pedidos concluídos.
+Também foi identificado que remover o `CASE WHEN` da expressão de faturamento faria com que pedidos pendentes e cancelados fossem contabilizados incorretamente.
+
+---
+
+## 4. Exercício 3 — Diagnóstico de uma consulta com JOINs
+
+**Objetivo:** Investigar uma consulta que apresentava valores de faturamento aparentemente superiores aos esperados.
+
+### Consulta analisada
+
+```sql
+SELECT
+    c.nome,
+    SUM(it.quantidade * it.preco_unitario - it.desconto) AS faturamento
+FROM Clientes c
+INNER JOIN Pedidos pd
+    ON c.id = pd.cliente_id
+INNER JOIN ItensPedidos it
+    ON pd.id = it.pedido_id
+INNER JOIN Produtos pr
+    ON it.produto_id = pr.id
+GROUP BY c.nome;
+```
+
+### Primeira análise
+
+Foi identificado que a consulta funcionava sintaticamente, mas isso não garantia que o resultado estivesse correto.
+Inicialmente, foi levantada a hipótese de que os JOINs poderiam multiplicar as linhas dos itens e, consequentemente, aumentar o faturamento.
+Também foi identificado que não havia filtragem por status, fazendo com que pedidos pendentes e cancelados entrassem na soma.
+
+### Investigação
+
+Foi discutida a estratégia de:
+
+1. Isolar um cliente específico.
+2. Identificar os pedidos relacionados ao cliente.
+3. Verificar se algum pedido ou item estava sendo contabilizado mais de uma vez.
+4. Comparar a quantidade de linhas antes e depois de adicionar cada JOIN.
+
+### Aprendizado importante
+A existência de várias linhas para um pedido na tabela `ItensPedidos` é natural: cada linha representa um item do pedido.
+Isso não significa, por si só, que exista duplicação indevida.
+O faturamento deve somar todos os itens do pedido. O problema aparece quando outro relacionamento multiplica indevidamente essas linhas ou quando a agregação é feita no nível errado.
+Também foi reforçado que o JOIN com `Produtos`, utilizando sua chave primária, deveria encontrar um único produto por item.
+
+**Conclusão:** é necessário investigar a cardinalidade dos relacionamentos antes de atribuir uma duplicação ao JOIN.
+
+---
+
+## 5. Exercício 4 — Introdução prática às CTEs
+**Objetivo:** Construir um relatório utilizando uma CTE para separar o cálculo do faturamento por pedido da consolidação dos resultados por cliente.
+### Primeira etapa — Construção da CTE
+
+```sql
+WITH FaturamentoPedidos AS (
+    SELECT
+        c.nome,
+        c.id AS cliente_id,
+        pd.id AS pedido_id,
+        pd.status,
+        SUM(
+            it.preco_unitario * it.quantidade - it.desconto
+        ) AS faturamento_pedido
+    FROM Pedidos pd
+    INNER JOIN Clientes c
+        ON c.id = pd.cliente_id
+    INNER JOIN ItensPedidos it
+        ON pd.id = it.pedido_id
+    GROUP BY
+        c.nome,
+        c.id,
+        pd.id,
+        pd.status
+)
+```
+
+**Objetivo da CTE:** transformar os diversos itens de cada pedido em uma única linha contendo o faturamento total daquele pedido.
+### Segunda etapa — Consulta principal
+
+```sql
+SELECT
+    nome,
+    COUNT(
+        CASE
+            WHEN status = 'Concluído' THEN 1
+            ELSE NULL
+        END
+    ) AS pedidos_concluidos,
+    SUM(
+        CASE
+            WHEN status = 'Concluído'
+            THEN faturamento_pedido
+            ELSE 0
+        END
+    ) AS faturamento_total,
+    CAST(
+        SUM(
+            CASE
+                WHEN status = 'Concluído'
+                THEN faturamento_pedido
+                ELSE 0
+            END
+        ) AS DECIMAL(15,2)
+    ) /
+    NULLIF(
+        COUNT(
+            CASE
+                WHEN status = 'Concluído' THEN 1
+                ELSE NULL
+            END
+        ), 0
+    ) AS ticket_medio
+FROM FaturamentoPedidos
+GROUP BY nome, cliente_id;
+```
+**Resultado:** consulta concluída após correções de sintaxe e agrupamento.
+
+### Dificuldades encontradas
+
+**1. Entendimento da CTE**
+
+Inicialmente, houve dificuldade em compreender como utilizar os resultados da CTE na consulta principal.
+Foi entendido que uma CTE é uma expressão de tabela nomeada, criada com `WITH` e utilizada na instrução seguinte.
+Para consultar seus resultados, basta utilizar seu nome no `FROM`:
+
+```sql
+SELECT *
+FROM FaturamentoPedidos;
+```
+
+**2. Nomes duplicados nas colunas**
+O SQL Server apresentou erro porque a CTE possuía duas colunas chamadas `id`:
+- `c.id`
+- `pd.id`
+
+A correção foi utilizar aliases:
+```sql
+c.id AS cliente_id,
+pd.id AS pedido_id
+```
+
+**3. COUNT sem DISTINCT**
+Foi identificado que não era necessário utilizar `DISTINCT` na consulta principal.
+Isso acontece porque a CTE já agrupa os itens por pedido, fazendo com que cada pedido represente uma única linha.
+Assim, `COUNT(CASE WHEN...)` consegue contar os pedidos concluídos sem duplicidade.
+
+**4. GROUP BY incorreto**
+Inicialmente, foi utilizado:
+```sql
+GROUP BY nome, pedido_id;
+```
+Isso fez com que cada pedido fosse apresentado separadamente.
+
+A correção foi:
+```sql
+GROUP BY nome, cliente_id;
+```
+Dessa maneira, os pedidos são consolidados por cliente.
+
+**5. Importância da chave primária**
+Foi compreendido que agrupar somente pelo nome pode unir clientes diferentes que possuem o mesmo nome.
+Por isso, utilizar `cliente_id` junto com `nome` garante que os registros de clientes distintos permaneçam separados.
+
+---
+
+## 6. Principais conhecimentos consolidados
+
+### Agregações condicionais
+- `COUNT(DISTINCT CASE WHEN...)`
+- `COUNT(CASE WHEN...)`
+- `SUM(CASE WHEN...)`
+
+### Tratamento de valores
+- `COALESCE()` para substituir `NULL`.
+- `NULLIF()` para evitar divisão por zero.
+- `CAST()` para controlar o tipo numérico.
+
+### JOINs e relacionamentos
+- Diferença entre `INNER JOIN`, `LEFT JOIN` e `FULL OUTER JOIN`.
+- Multiplicação natural de linhas em relacionamentos um-para-muitos.
+- Investigação de possíveis duplicidades.
+- Importância de compreender a cardinalidade dos relacionamentos.
+
+### CTEs
+- Estrutura `WITH nome AS (...)`.
+- Consulta de uma CTE utilizando `FROM`.
+- Utilização de aliases para identificar colunas.
+- Agregação por pedido seguida de agregação por cliente.
+- Separação de consultas complexas em etapas menores.
+
+---
+
+## 7. Dificuldades e pontos para revisar
+1. Reforçar a sintaxe de CTEs e sua utilização na consulta principal.
+2. Praticar CTEs encadeadas, utilizando mais de uma expressão de tabela.
+3. Reforçar a diferença entre agregações por pedido e por cliente.
+4. Continuar praticando `COUNT(CASE WHEN...)` e `COUNT(DISTINCT CASE WHEN...)`.
+5. Investigar melhor a cardinalidade de JOINs e possíveis multiplicações de registros.
+
+---
+
+## 9. Resumo do dia
+O Dia 18 foi dedicado à consolidação de agregações condicionais e à introdução prática de CTEs.
+O principal avanço foi compreender como dividir uma consulta complexa em etapas: primeiro calcular os valores individuais dos pedidos e, depois, utilizar esses resultados para construir relatórios consolidados por cliente.
+Também houve evolução na interpretação de regras de negócio, especialmente na distinção entre pedidos concluídos, pendentes e cancelados, além da investigação de possíveis erros causados por JOINs.
+**Status: Dia 18 concluído.**
