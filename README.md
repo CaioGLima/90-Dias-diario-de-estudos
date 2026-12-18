@@ -42,7 +42,13 @@ Em cada pasta de diário (`Dia 1`, `Dia 2`, etc.), você verá:
 | [Dia 15](./Semana%203/Dia-15.txt) | Consultas com múltiplos `JOINs`, agregações e análise de vendas | ✅ Concluído |
 | [Dia 16](./Semana%203/Dia-16.txt) | Relatórios comerciais com `SUM()`, `COUNT()`, `COUNT(DISTINCT)`, `GROUP BY` e `HAVING` | ✅ Concluído |
 | [Dia 17](./Semana%203/Dia-17.txt) | Agregações condicionais (`SUM(CASE WHEN...)`), `COUNT(DISTINCT CASE...)`, `NULLIF()`, `CAST()` e Ticket Médio | ✅ Concluído |
-| [Dia 18](./Semana%203/Dia-18.txt) | Próximo estudo | ⏳ Pendente |
+| [Dia 18](./Semana%203/Dia-18.txt) | Dia 18 | Consolidação de agregações condicionais e introdução prática de CTEs | ✅ Concluído |
+| [Dia 19](./Semana%204/Dia-19.txt) | Dia 19 | Revisão prática de CTEs e agregações | ✅ Concluído |
+| [Dia 20](./Semana%204/Dia-20.txt) | Dia 20 | Consolidação dos conhecimentos: múltiplos JOINs, agregações, CTEs e filtros | ✅ Concluído 
+| [Dia 21](./Semana%204/Dia-21.txt) | Relatórios de negócio com CTEs, agregações, `JOINs` e controle de duplicidade | ✅ Concluído |
+| [Dia 22](./Semana%204/Dia-22.txt) | Relatórios financeiros com `CTEs`, `LEFT JOIN`, `COUNT(DISTINCT)`, `COALESCE()` e `NULLIF()` | ✅ Concluído |
+| [Dia 23](./Semana%204/Dia-23.txt) | Investigação de dados com `LEFT JOIN`, `NULL`, `IS NULL`, `IS NOT NULL` e `COALESCE()` | ✅ Concluído |
+| [Dia 24](./Semana%204/Dia-24.txt) | Próximo estudo | ⏳ Pendente |
 
 
 > *"Constconstância vence a intensidade."* 🚀 Acompanhe a jornada!
